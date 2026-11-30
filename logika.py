@@ -14,6 +14,7 @@ LEVEL_NASABAH = [
   ("Pemula", 0, 2),
 ]
 
+#DICTIONARY
 KATEGORI_AWAL = {
     "Plastik": 2500,
     "Kardus": 15000,
