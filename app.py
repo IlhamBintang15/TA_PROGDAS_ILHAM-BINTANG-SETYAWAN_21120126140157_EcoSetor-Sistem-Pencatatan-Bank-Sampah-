@@ -103,7 +103,7 @@ class AplikasiBankSampah(tk.Tk):
 
 
     # Tab 2: Setoran
-    
+
     def _buat_tab_setoran(self):
         tab = ttk.Frame(self.notebook, padding=12)
         self.notebook.add(tab, text="Setoran")
