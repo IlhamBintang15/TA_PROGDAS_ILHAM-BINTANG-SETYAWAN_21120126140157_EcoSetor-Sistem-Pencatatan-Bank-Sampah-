@@ -1,12 +1,11 @@
-#logika.py - Logika Bank Sampah (tanpa GUI).
-
-import  json
+import json
 import os
 from datetime import datetime
 
 #PENGATURAN
 FILE_DATA = "data_bank_sampah.json"
 MIN_PENARIKAN = 10000  # rupiah
+
 
 LEVEL_NASABAH = [
   ("Sepuh", 150, 10),
@@ -23,21 +22,38 @@ KATEGORI_AWAL = {
     "Kaca": 5000,
 }
 
-#FUNGSI
+
+# FUNGSI 
 def tentukan_level(total_berat):
-    """Mengembalikan (nama_level, bonus_persen) menurut total berat setoran."""
     for nama, minimal, bonus in LEVEL_NASABAH:
         if total_berat >= minimal:
             return nama, bonus
-    # cadangan: level paling bawah
     return LEVEL_NASABAH[-1][0], LEVEL_NASABAH[-1][2]
 
 
 def hitung_nilai(berat, harga_per_kg, bonus_persen=0):
-    """Nilai rupiah satu setoran, sudah termasuk bonus level."""
     return int(round(berat * harga_per_kg * (1 + bonus_persen / 100)))
 
-#KELAS
+
+def periksa_tanggal(teks):
+    teks = teks.strip()
+    if teks == "":
+        return None
+    try:
+        return datetime.strptime(teks, "%Y-%m-%d").strftime("%Y-%m-%d")
+    except ValueError:
+        raise ValueError("Format tanggal harus YYYY-MM-DD, contoh 2026-11-22.")
+
+
+def periksa_rentang_tanggal(awal_teks, akhir_teks):
+    awal = periksa_tanggal(awal_teks)
+    akhir = periksa_tanggal(akhir_teks)
+    if awal is not None and akhir is not None and awal > akhir:
+        raise ValueError("Tanggal awal tidak boleh setelah tanggal akhir.")
+    return awal, akhir
+
+
+# Class
 class KategoriSampah:
     def __init__(self, nama, harga_per_kg):
         self.nama = nama
@@ -74,7 +90,6 @@ class Nasabah:
         self.saldo -= jumlah
 
     def level(self):
-        """Nama level nasabah saat ini."""
         return tentukan_level(self.total_berat)[0]
 
     def to_dict(self):
@@ -92,10 +107,9 @@ class Nasabah:
 
 
 class Transaksi:
-    """Satu baris riwayat. jenis = 'setor' atau 'tarik'."""
 
     def __init__(self, tanggal, id_nasabah, jenis, kategori, berat, nominal, bonus_persen=0):
-        self.tanggal = tanggal  # format "YYYY-MM-DD HH:MM"
+        self.tanggal = tanggal
         self.id_nasabah = id_nasabah
         self.jenis = jenis
         self.kategori = kategori
@@ -115,31 +129,28 @@ class Transaksi:
 
 
 class BankSampah:
-    """Kelas pengelola yang memegang seluruh data."""
+
     def __init__(self):
-        self.kategori = [] 
-        self.nasabah = []
-        self.riwayat = []
+        self.kategori = []   
+        self.nasabah = []    
+        self.transaksi = []  
         for nama, harga in KATEGORI_AWAL.items():
             self.kategori.append(KategoriSampah(nama, harga))
 
-
-#--------pencarian data--------
+    #         pencarian
     def cari_nasabah(self, id_nasabah):
         for n in self.nasabah:
             if n.id == id_nasabah:
-                return n 
-            raise ValueError("Nasabah tidak ditemukan.")
+                return n
+        raise ValueError("Nasabah tidak ditemukan.")
 
-
-    def cari_kategori(self, nama_kategori):
+    def cari_kategori(self, nama):
         for k in self.kategori:
-            if k.nama == nama_kategori:
+            if k.nama == nama:
                 return k
-        raise ValueError("Kategori tidak ditemukan.")
+        raise ValueError("Kategori sampah tidak ditemukan.")
 
-
-# ---------- nasabah ----------
+    #           nasabah
     def tambah_nasabah(self, nama, alamat):
         nama = nama.strip()
         alamat = alamat.strip()
@@ -147,19 +158,21 @@ class BankSampah:
             raise ValueError("Nama nasabah tidak boleh kosong.")
         if alamat == "":
             raise ValueError("Alamat atau RT tidak boleh kosong.")
+        for n in self.nasabah:
+            if n.nama.lower() == nama.lower():
+                raise ValueError(f"Nama '{nama}' sudah terdaftar ({n.id}).")
         id_baru = "N" + str(len(self.nasabah) + 1).zfill(3)
         n = Nasabah(id_baru, nama, alamat)
         self.nasabah.append(n)
         return n
 
-#           transaksi 
+    #           transaksi 
     def catat_setoran(self, id_nasabah, nama_kategori, berat):
         if berat <= 0:
             raise ValueError("Berat setoran harus lebih dari 0 kg.")
         n = self.cari_nasabah(id_nasabah)
         k = self.cari_kategori(nama_kategori)
 
-        # Bonus memakai level SEBELUM setoran ini dihitung.
         _, bonus = tentukan_level(n.total_berat)
         nilai = hitung_nilai(berat, k.harga_per_kg, bonus)
 
@@ -171,28 +184,36 @@ class BankSampah:
 
     def tarik_saldo(self, id_nasabah, jumlah):
         n = self.cari_nasabah(id_nasabah)
-        n.tarik_saldo(jumlah)  
+        n.tarik_saldo(jumlah)
         t = Transaksi(self._sekarang(), n.id, "tarik", "-", 0, jumlah)
         self.transaksi.append(t)
         return t
 
-    def riwayat(self, id_nasabah=None):
-        """Semua transaksi, atau hanya milik satu nasabah."""
+    def riwayat(self, id_nasabah=None, tanggal_awal=None, tanggal_akhir=None):
         hasil = []
         for t in self.transaksi:
-            if id_nasabah is None or t.id_nasabah == id_nasabah:
-                hasil.append(t)
+            tanggal = t.tanggal[:10]  # ambil bagian YYYY-MM-DD saja, jam dibuang
+            if id_nasabah is not None and t.id_nasabah != id_nasabah:
+                continue
+            if tanggal_awal is not None and tanggal < tanggal_awal:
+                continue
+            if tanggal_akhir is not None and tanggal > tanggal_akhir:
+                continue
+            hasil.append(t)
         return hasil
 
-    #            rekap 
+    def tanggal_tersedia(self):
+        daftar = []
+        for t in self.transaksi:
+            tanggal = t.tanggal[:10]
+            if tanggal not in daftar:
+                daftar.append(tanggal)
+        daftar.sort(reverse=True)
+        return daftar
+
+    #           rekap 
     def rekap_bulanan(self, tahun, bulan):
-        """
-        Mengembalikan dict:
-          per_kategori : {nama: {"kg": ..., "rupiah": ...}}
-          total_kg, total_rupiah
-          top_nasabah  : (nama, kg) atau None
-        Yang dihitung hanya transaksi setoran pada bulan tersebut.
-        """
+
         awalan = f"{tahun:04d}-{bulan:02d}"
         per_kategori = {}
         kg_per_nasabah = {}
@@ -222,7 +243,7 @@ class BankSampah:
             "top_nasabah": top,
         }
 
-    #             simpan dan muat
+    #             simpan dan muat 
     def simpan(self, path=FILE_DATA):
         data = {
             "kategori": [k.to_dict() for k in self.kategori],
@@ -236,7 +257,7 @@ class BankSampah:
     def muat(path=FILE_DATA):
         bank = BankSampah()
         if not os.path.exists(path):
-            return bank  # belum ada data, jadi pakai kategori awal
+            return bank
         with open(path, "r", encoding="utf-8") as f:
             data = json.load(f)
         bank.kategori = [KategoriSampah.from_dict(d) for d in data.get("kategori", [])] or bank.kategori

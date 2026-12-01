@@ -2,7 +2,7 @@ import tkinter as tk
 from tkinter import ttk, messagebox
 from datetime import datetime
 
-from logika import BankSampah, FILE_DATA, MIN_PENARIKAN
+from logika import BankSampah, FILE_DATA, MIN_PENARIKAN, periksa_rentang_tanggal
 
 
 def rupiah(angka):
@@ -22,6 +22,9 @@ class AplikasiBankSampah(tk.Tk):
 
         self.bank = BankSampah.muat(FILE_DATA)
 
+        self.filter_awal = None
+        self.filter_akhir = None
+
         self.notebook = ttk.Notebook(self)
         self.notebook.pack(fill="both", expand=True, padx=8, pady=8)
 
@@ -33,9 +36,7 @@ class AplikasiBankSampah(tk.Tk):
 
         self.refresh_semua()
 
-
-    # Pembantu
-
+    
     def _tabel(self, parent, kolom):
         """kolom = list of (judul, lebar). Mengembalikan Treeview."""
         wadah = ttk.Frame(parent)
@@ -43,7 +44,7 @@ class AplikasiBankSampah(tk.Tk):
         nama_kolom = [judul for judul, _ in kolom]
         tree = ttk.Treeview(wadah, columns=nama_kolom, show="headings", height=12)
         for judul, lebar in kolom:
-            tree.heading(judul, text=judul, anchor ="w")
+            tree.heading(judul, text=judul)
             tree.column(judul, width=lebar, anchor="w")
         scroll = ttk.Scrollbar(wadah, orient="vertical", command=tree.yview)
         tree.configure(yscrollcommand=scroll.set)
@@ -68,9 +69,9 @@ class AplikasiBankSampah(tk.Tk):
         self.bank.simpan(FILE_DATA)
         self.refresh_semua()
 
-
+    
     # Tab 1: Nasabah
-
+    
     def _buat_tab_nasabah(self):
         tab = ttk.Frame(self.notebook, padding=12)
         self.notebook.add(tab, text="Nasabah")
@@ -101,9 +102,8 @@ class AplikasiBankSampah(tk.Tk):
         self._simpan_dan_refresh()
         messagebox.showinfo("Berhasil", f"Nasabah terdaftar dengan ID {n.id}.")
 
-
+    
     # Tab 2: Setoran
-
     def _buat_tab_setoran(self):
         tab = ttk.Frame(self.notebook, padding=12)
         self.notebook.add(tab, text="Setoran")
@@ -160,9 +160,8 @@ class AplikasiBankSampah(tk.Tk):
         self.var_setor_berat.set("")
         self._simpan_dan_refresh()
 
-
-    # Tab 3: Penarikan
     
+    # Tab 3: Penarikan
     def _buat_tab_penarikan(self):
         tab = ttk.Frame(self.notebook, padding=12)
         self.notebook.add(tab, text="Penarikan")
@@ -215,32 +214,74 @@ class AplikasiBankSampah(tk.Tk):
         self._update_saldo_tarik()
         messagebox.showinfo("Berhasil", f"Penarikan {rupiah(jumlah)} tercatat.")
 
-    
+
     # Tab 4: Riwayat
-    
     def _buat_tab_riwayat(self):
         tab = ttk.Frame(self.notebook, padding=12)
         self.notebook.add(tab, text="Riwayat")
 
         atas = ttk.Frame(tab)
         atas.pack(fill="x")
-        ttk.Label(atas, text="Filter nasabah").pack(side="left")
+
         self.var_riwayat_filter = tk.StringVar(value="Semua")
+        self.var_tgl_awal = tk.StringVar(value="Semua")
+        self.var_tgl_akhir = tk.StringVar(value="Semua")
+
+        ttk.Label(atas, text="Nasabah").grid(row=0, column=0, sticky="w")
         self.cb_riwayat = ttk.Combobox(atas, textvariable=self.var_riwayat_filter,
-                                       state="readonly", width=34)
-        self.cb_riwayat.pack(side="left", padx=8)
+                                       state="readonly", width=24)
+        self.cb_riwayat.grid(row=0, column=1, padx=(6, 14))
         self.cb_riwayat.bind("<<ComboboxSelected>>", lambda e: self._isi_riwayat())
+
+        ttk.Label(atas, text="Dari tanggal ").grid(row=0, column=2, sticky="w")
+        self.cb_tgl_awal = ttk.Combobox(atas, textvariable=self.var_tgl_awal,
+                                        state="readonly", width=11)
+        self.cb_tgl_awal.grid(row=0, column=3, padx=(6, 14))
+        self.cb_tgl_awal.bind("<<ComboboxSelected>>", lambda e: self.aksi_filter_riwayat())
+
+        ttk.Label(atas, text="Sampai tanggal").grid(row=0, column=4, sticky="w")
+        self.cb_tgl_akhir = ttk.Combobox(atas, textvariable=self.var_tgl_akhir,
+                                         state="readonly", width=11)
+        self.cb_tgl_akhir.grid(row=0, column=5, padx=(6, 14))
+        self.cb_tgl_akhir.bind("<<ComboboxSelected>>", lambda e: self.aksi_filter_riwayat())
+
+        self.lbl_riwayat_info = ttk.Label(tab, text="")
+        self.lbl_riwayat_info.pack(anchor="w", pady=(8, 0))
 
         self.tree_riwayat = self._tabel(tab, [
             ("Tanggal", 130), ("Nasabah", 150), ("Jenis", 70),
             ("Kategori", 90), ("Berat", 90), ("Bonus", 60), ("Nominal", 120),
         ])
 
+    def aksi_filter_riwayat(self):
+        awal_teks = "" if self.var_tgl_awal.get() == "Semua" else self.var_tgl_awal.get()
+        akhir_teks = "" if self.var_tgl_akhir.get() == "Semua" else self.var_tgl_akhir.get()
+        try:
+            awal, akhir = periksa_rentang_tanggal(awal_teks, akhir_teks)
+        except ValueError as e:
+            messagebox.showerror("Gagal", str(e))
+
+            self.var_tgl_awal.set(self.filter_awal or "Semua")
+            self.var_tgl_akhir.set(self.filter_akhir or "Semua")
+            return
+        self.filter_awal = awal
+        self.filter_akhir = akhir
+        self._isi_riwayat()
+
+    def reset_filter_riwayat(self):
+        self.var_riwayat_filter.set("Semua")
+        self.var_tgl_awal.set("Semua")
+        self.var_tgl_akhir.set("Semua")
+        self.filter_awal = None
+        self.filter_akhir = None
+        self._isi_riwayat()
+
     def _isi_riwayat(self):
         self._kosongkan(self.tree_riwayat)
         pilihan = self.var_riwayat_filter.get()
         id_filter = None if pilihan in ("", "Semua") else self._ambil_id(pilihan)
-        for t in self.bank.riwayat(id_filter):
+        hasil = self.bank.riwayat(id_filter, self.filter_awal, self.filter_akhir)
+        for t in hasil:
             nama = self.bank.cari_nasabah(t.id_nasabah).nama
             self.tree_riwayat.insert("", "end", values=(
                 t.tanggal, nama, t.jenis, t.kategori,
@@ -248,9 +289,8 @@ class AplikasiBankSampah(tk.Tk):
                 f"{t.bonus_persen}%" if t.jenis == "setor" else "-",
                 rupiah(t.nominal),
             ))
+        self.lbl_riwayat_info.config(text=f"Menampilkan {len(hasil)} transaksi")
 
-    
-    # Tab 5: Rekap bulanan
     
     def _buat_tab_rekap(self):
         tab = ttk.Frame(self.notebook, padding=12)
@@ -294,9 +334,7 @@ class AplikasiBankSampah(tk.Tk):
             teks += f"Nasabah teratas: {nama} ({kg(berat)})"
         self.lbl_rekap.config(text=teks)
 
-    
-    # Penyegaran seluruh tampilan / refresh
-    
+   
     def refresh_semua(self):
         daftar_nasabah = [self._label_nasabah(n) for n in self.bank.nasabah]
         daftar_kategori = [k.nama for k in self.bank.kategori]
@@ -305,6 +343,9 @@ class AplikasiBankSampah(tk.Tk):
         self.cb_tarik_nasabah["values"] = daftar_nasabah
         self.cb_riwayat["values"] = ["Semua"] + daftar_nasabah
         self.cb_setor_kategori["values"] = daftar_kategori
+        daftar_tanggal = ["Semua"] + self.bank.tanggal_tersedia()
+        self.cb_tgl_awal["values"] = daftar_tanggal
+        self.cb_tgl_akhir["values"] = daftar_tanggal
 
         self._kosongkan(self.tree_nasabah)
         for n in self.bank.nasabah:
