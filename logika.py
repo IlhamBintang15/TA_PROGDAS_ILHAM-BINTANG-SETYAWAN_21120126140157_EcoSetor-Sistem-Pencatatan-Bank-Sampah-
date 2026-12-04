@@ -1,41 +1,66 @@
+"""
+logika.py - Logika Bank Sampah (tanpa GUI).
+
+Pemetaan modul praktikum:
+  Modul 1 : list untuk menyimpan kategori, nasabah, dan transaksi
+  Modul 2 : pengkondisian (validasi input, level, saldo cukup atau tidak)
+  Modul 3 : perulangan (mencari data, filter riwayat, rekap bulanan)
+  Modul 4 : function dan method (hitung_nilai, tentukan_level, dst.)
+  Modul 5 : OOP I (KategoriSampah, Nasabah, Transaksi, BankSampah)
+"""
+
 import json
 import os
 from datetime import datetime
 
-#PENGATURAN
+# ======================================================================
+# PENGATURAN
+# Semua angka di bagian ini hanya CONTOH. Ganti sesuai keputusanmu.
+# ======================================================================
 FILE_DATA = "data_bank_sampah.json"
 MIN_PENARIKAN = 10000  # rupiah
 
-
+# (nama level, minimal total berat setoran dalam kg, bonus persen)
+# Urutkan dari level tertinggi ke terendah.
 LEVEL_NASABAH = [
-  ("Sepuh", 150, 10),
-  ("Abangkuh", 50, 5),
-  ("Pemula", 0, 2),
+    ("Emas", 150, 10),
+    ("Perak", 50, 5),
+    ("Perunggu", 0, 2),
 ]
 
-
+# nama kategori -> harga per kg (rupiah)
 KATEGORI_AWAL = {
     "Plastik": 2500,
-    "Kardus": 15000,
-    "Kertas": 12000,
-    "Besi": 4800,
-    "Kaca": 5000,
+    "Kardus": 1500,
+    "Kertas": 1200,
+    "Logam": 4000,
+    "Kaca": 500,
 }
 
 
-# FUNGSI 
+# ======================================================================
+# FUNGSI (Modul 4)
+# ======================================================================
 def tentukan_level(total_berat):
+    """Mengembalikan (nama_level, bonus_persen) menurut total berat setoran."""
     for nama, minimal, bonus in LEVEL_NASABAH:
         if total_berat >= minimal:
             return nama, bonus
+    # cadangan: level paling bawah
     return LEVEL_NASABAH[-1][0], LEVEL_NASABAH[-1][2]
 
 
 def hitung_nilai(berat, harga_per_kg, bonus_persen=0):
+    """Nilai rupiah satu setoran, sudah termasuk bonus level."""
     return int(round(berat * harga_per_kg * (1 + bonus_persen / 100)))
 
 
 def periksa_tanggal(teks):
+    """
+    Memeriksa teks tanggal berformat YYYY-MM-DD.
+    Mengembalikan teks tanggal yang sudah rapi, atau None kalau dikosongkan.
+    Memunculkan ValueError kalau formatnya salah atau tanggalnya tidak ada.
+    """
     teks = teks.strip()
     if teks == "":
         return None
@@ -46,6 +71,7 @@ def periksa_tanggal(teks):
 
 
 def periksa_rentang_tanggal(awal_teks, akhir_teks):
+    """Memeriksa dua tanggal sekaligus. Mengembalikan (awal, akhir), masing-masing boleh None."""
     awal = periksa_tanggal(awal_teks)
     akhir = periksa_tanggal(akhir_teks)
     if awal is not None and akhir is not None and awal > akhir:
@@ -53,7 +79,9 @@ def periksa_rentang_tanggal(awal_teks, akhir_teks):
     return awal, akhir
 
 
-# Class
+# ======================================================================
+# KELAS (Modul 5)
+# ======================================================================
 class KategoriSampah:
     def __init__(self, nama, harga_per_kg):
         self.nama = nama
@@ -90,6 +118,7 @@ class Nasabah:
         self.saldo -= jumlah
 
     def level(self):
+        """Nama level nasabah saat ini."""
         return tentukan_level(self.total_berat)[0]
 
     def to_dict(self):
@@ -107,9 +136,10 @@ class Nasabah:
 
 
 class Transaksi:
+    """Satu baris riwayat. jenis = 'setor' atau 'tarik'."""
 
     def __init__(self, tanggal, id_nasabah, jenis, kategori, berat, nominal, bonus_persen=0):
-        self.tanggal = tanggal
+        self.tanggal = tanggal  # format "YYYY-MM-DD HH:MM"
         self.id_nasabah = id_nasabah
         self.jenis = jenis
         self.kategori = kategori
@@ -129,15 +159,16 @@ class Transaksi:
 
 
 class BankSampah:
+    """Kelas pengelola yang memegang seluruh data."""
 
     def __init__(self):
-        self.kategori = []   
-        self.nasabah = []    
-        self.transaksi = []  
+        self.kategori = []   # list KategoriSampah
+        self.nasabah = []    # list Nasabah
+        self.transaksi = []  # list Transaksi
         for nama, harga in KATEGORI_AWAL.items():
             self.kategori.append(KategoriSampah(nama, harga))
 
-    #         pencarian
+    # ---------- pencarian ----------
     def cari_nasabah(self, id_nasabah):
         for n in self.nasabah:
             if n.id == id_nasabah:
@@ -150,7 +181,7 @@ class BankSampah:
                 return k
         raise ValueError("Kategori sampah tidak ditemukan.")
 
-    #           nasabah
+    # ---------- nasabah ----------
     def tambah_nasabah(self, nama, alamat):
         nama = nama.strip()
         alamat = alamat.strip()
@@ -158,6 +189,7 @@ class BankSampah:
             raise ValueError("Nama nasabah tidak boleh kosong.")
         if alamat == "":
             raise ValueError("Alamat atau RT tidak boleh kosong.")
+        # Nama tidak boleh sama dengan nasabah lain (huruf besar/kecil diabaikan)
         for n in self.nasabah:
             if n.nama.lower() == nama.lower():
                 raise ValueError(f"Nama '{nama}' sudah terdaftar ({n.id}).")
@@ -166,13 +198,14 @@ class BankSampah:
         self.nasabah.append(n)
         return n
 
-    #           transaksi 
+    # ---------- transaksi ----------
     def catat_setoran(self, id_nasabah, nama_kategori, berat):
         if berat <= 0:
             raise ValueError("Berat setoran harus lebih dari 0 kg.")
         n = self.cari_nasabah(id_nasabah)
         k = self.cari_kategori(nama_kategori)
 
+        # Bonus memakai level SEBELUM setoran ini dihitung.
         _, bonus = tentukan_level(n.total_berat)
         nilai = hitung_nilai(berat, k.harga_per_kg, bonus)
 
@@ -184,12 +217,18 @@ class BankSampah:
 
     def tarik_saldo(self, id_nasabah, jumlah):
         n = self.cari_nasabah(id_nasabah)
-        n.tarik_saldo(jumlah)
+        n.tarik_saldo(jumlah)  # validasi ada di dalam method Nasabah
         t = Transaksi(self._sekarang(), n.id, "tarik", "-", 0, jumlah)
         self.transaksi.append(t)
         return t
 
     def riwayat(self, id_nasabah=None, tanggal_awal=None, tanggal_akhir=None):
+        """
+        Daftar transaksi. Semua parameter boleh dikosongkan (None):
+          id_nasabah   : hanya transaksi milik nasabah ini
+          tanggal_awal : hanya transaksi pada tanggal ini atau sesudahnya (YYYY-MM-DD)
+          tanggal_akhir: hanya transaksi pada tanggal ini atau sebelumnya (YYYY-MM-DD)
+        """
         hasil = []
         for t in self.transaksi:
             tanggal = t.tanggal[:10]  # ambil bagian YYYY-MM-DD saja, jam dibuang
@@ -203,6 +242,7 @@ class BankSampah:
         return hasil
 
     def tanggal_tersedia(self):
+        """Daftar tanggal (YYYY-MM-DD) yang punya transaksi, tanggal terbaru di atas."""
         daftar = []
         for t in self.transaksi:
             tanggal = t.tanggal[:10]
@@ -211,9 +251,15 @@ class BankSampah:
         daftar.sort(reverse=True)
         return daftar
 
-    #           rekap 
+    # ---------- rekap ----------
     def rekap_bulanan(self, tahun, bulan):
-
+        """
+        Mengembalikan dict:
+          per_kategori : {nama: {"kg": ..., "rupiah": ...}}
+          total_kg, total_rupiah
+          top_nasabah  : (nama, kg) atau None
+        Yang dihitung hanya transaksi setoran pada bulan tersebut.
+        """
         awalan = f"{tahun:04d}-{bulan:02d}"
         per_kategori = {}
         kg_per_nasabah = {}
@@ -243,7 +289,7 @@ class BankSampah:
             "top_nasabah": top,
         }
 
-    #             simpan dan muat 
+    # ---------- simpan dan muat ----------
     def simpan(self, path=FILE_DATA):
         data = {
             "kategori": [k.to_dict() for k in self.kategori],
@@ -257,7 +303,7 @@ class BankSampah:
     def muat(path=FILE_DATA):
         bank = BankSampah()
         if not os.path.exists(path):
-            return bank
+            return bank  # belum ada data, pakai kategori awal
         with open(path, "r", encoding="utf-8") as f:
             data = json.load(f)
         bank.kategori = [KategoriSampah.from_dict(d) for d in data.get("kategori", [])] or bank.kategori
