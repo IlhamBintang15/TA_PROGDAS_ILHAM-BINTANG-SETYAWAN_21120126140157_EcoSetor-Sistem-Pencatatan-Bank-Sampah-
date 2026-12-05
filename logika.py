@@ -13,22 +13,20 @@ import json
 import os
 from datetime import datetime
 
-# ======================================================================
+
 # PENGATURAN
-# Semua angka di bagian ini hanya CONTOH. Ganti sesuai keputusanmu.
-# ======================================================================
 FILE_DATA = "data_bank_sampah.json"
 MIN_PENARIKAN = 10000  # rupiah
 
-# (nama level, minimal total berat setoran dalam kg, bonus persen)
-# Urutkan dari level tertinggi ke terendah.
+
+
 LEVEL_NASABAH = [
     ("Emas", 150, 10),
     ("Perak", 50, 5),
     ("Perunggu", 0, 2),
 ]
 
-# nama kategori -> harga per kg (rupiah)
+
 KATEGORI_AWAL = {
     "Plastik": 2500,
     "Kardus": 1500,
@@ -38,9 +36,9 @@ KATEGORI_AWAL = {
 }
 
 
-# ======================================================================
+
 # FUNGSI (Modul 4)
-# ======================================================================
+
 def tentukan_level(total_berat):
     """Mengembalikan (nama_level, bonus_persen) menurut total berat setoran."""
     for nama, minimal, bonus in LEVEL_NASABAH:
@@ -79,9 +77,9 @@ def periksa_rentang_tanggal(awal_teks, akhir_teks):
     return awal, akhir
 
 
-# ======================================================================
+
 # KELAS (Modul 5)
-# ======================================================================
+
 class KategoriSampah:
     def __init__(self, nama, harga_per_kg):
         self.nama = nama
@@ -168,7 +166,7 @@ class BankSampah:
         for nama, harga in KATEGORI_AWAL.items():
             self.kategori.append(KategoriSampah(nama, harga))
 
-    # ---------- pencarian ----------
+    #  pencarian 
     def cari_nasabah(self, id_nasabah):
         for n in self.nasabah:
             if n.id == id_nasabah:
@@ -181,7 +179,7 @@ class BankSampah:
                 return k
         raise ValueError("Kategori sampah tidak ditemukan.")
 
-    # ---------- nasabah ----------
+    #  nasabah 
     def tambah_nasabah(self, nama, alamat):
         nama = nama.strip()
         alamat = alamat.strip()
@@ -198,7 +196,7 @@ class BankSampah:
         self.nasabah.append(n)
         return n
 
-    # ---------- transaksi ----------
+    #  transaksi 
     def catat_setoran(self, id_nasabah, nama_kategori, berat):
         if berat <= 0:
             raise ValueError("Berat setoran harus lebih dari 0 kg.")
@@ -251,7 +249,7 @@ class BankSampah:
         daftar.sort(reverse=True)
         return daftar
 
-    # ---------- rekap ----------
+    #  rekap 
     def rekap_bulanan(self, tahun, bulan):
         """
         Mengembalikan dict:
@@ -289,7 +287,7 @@ class BankSampah:
             "top_nasabah": top,
         }
 
-    # ---------- simpan dan muat ----------
+    # simpan dan muat 
     def simpan(self, path=FILE_DATA):
         data = {
             "kategori": [k.to_dict() for k in self.kategori],
