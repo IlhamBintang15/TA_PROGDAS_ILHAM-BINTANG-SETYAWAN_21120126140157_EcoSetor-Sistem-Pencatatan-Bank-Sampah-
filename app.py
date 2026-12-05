@@ -1,10 +1,3 @@
-"""
-app.py - Tampilan (GUI) Bank Sampah dengan Tkinter.
-
-Jalankan:  python app.py
-Semua logika ada di logika.py. File ini hanya mengurus tampilan.
-"""
-
 import tkinter as tk
 from tkinter import ttk, messagebox
 from datetime import datetime
@@ -44,9 +37,9 @@ class AplikasiBankSampah(tk.Tk):
 
         self.refresh_semua()
 
-    # ------------------------------------------------------------------
+    
     # Pembantu
-    # ------------------------------------------------------------------
+    
     def _tabel(self, parent, kolom):
         """kolom = list of (judul, lebar). Mengembalikan Treeview."""
         wadah = ttk.Frame(parent)
@@ -79,9 +72,9 @@ class AplikasiBankSampah(tk.Tk):
         self.bank.simpan(FILE_DATA)
         self.refresh_semua()
 
-    # ------------------------------------------------------------------
+    
     # Tab 1: Nasabah
-    # ------------------------------------------------------------------
+    
     def _buat_tab_nasabah(self):
         tab = ttk.Frame(self.notebook, padding=12)
         self.notebook.add(tab, text="Nasabah")
@@ -112,9 +105,9 @@ class AplikasiBankSampah(tk.Tk):
         self._simpan_dan_refresh()
         messagebox.showinfo("Berhasil", f"Nasabah terdaftar dengan ID {n.id}.")
 
-    # ------------------------------------------------------------------
+    
     # Tab 2: Setoran
-    # ------------------------------------------------------------------
+    
     def _buat_tab_setoran(self):
         tab = ttk.Frame(self.notebook, padding=12)
         self.notebook.add(tab, text="Setoran")
@@ -171,9 +164,9 @@ class AplikasiBankSampah(tk.Tk):
         self.var_setor_berat.set("")
         self._simpan_dan_refresh()
 
-    # ------------------------------------------------------------------
+    
     # Tab 3: Penarikan
-    # ------------------------------------------------------------------
+    
     def _buat_tab_penarikan(self):
         tab = ttk.Frame(self.notebook, padding=12)
         self.notebook.add(tab, text="Penarikan")
@@ -226,9 +219,9 @@ class AplikasiBankSampah(tk.Tk):
         self._update_saldo_tarik()
         messagebox.showinfo("Berhasil", f"Penarikan {rupiah(jumlah)} tercatat.")
 
-    # ------------------------------------------------------------------
+    
     # Tab 4: Riwayat
-    # ------------------------------------------------------------------
+    
     def _buat_tab_riwayat(self):
         tab = ttk.Frame(self.notebook, padding=12)
         self.notebook.add(tab, text="Riwayat")
@@ -308,9 +301,9 @@ class AplikasiBankSampah(tk.Tk):
             ))
         self.lbl_riwayat_info.config(text=f"Menampilkan {len(hasil)} transaksi")
 
-    # ------------------------------------------------------------------
+    
     # Tab 5: Rekap bulanan
-    # ------------------------------------------------------------------
+    
     def _buat_tab_rekap(self):
         tab = ttk.Frame(self.notebook, padding=12)
         self.notebook.add(tab, text="Rekap")
@@ -353,9 +346,8 @@ class AplikasiBankSampah(tk.Tk):
             teks += f"Nasabah teratas: {nama} ({kg(berat)})"
         self.lbl_rekap.config(text=teks)
 
-    # ------------------------------------------------------------------
-    # Penyegaran seluruh tampilan
-    # ------------------------------------------------------------------
+    
+    
     def refresh_semua(self):
         daftar_nasabah = [self._label_nasabah(n) for n in self.bank.nasabah]
         daftar_kategori = [k.nama for k in self.bank.kategori]
